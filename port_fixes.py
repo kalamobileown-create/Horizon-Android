@@ -101,3 +101,10 @@ edit(CMD, r"import net\.minecraft\.commands\.SharedSuggestionProvider;\n", "")
 cut("    static final class Src extends", "    public static void main", "")
 cut("        FeatureFlagSet features = FeatureFlags.VANILLA_SET;\n        CommandBuildContext",
     "    static net.minecraft.world.level.levelgen.structure.templatesystem.loader", "    }\n\n")
+
+# New in 26.4: icicles change what landing on them does. Horizon has no Rust code for
+# that yet, so TEMPORARY: export them as ordinary blocks (no extra icicle damage).
+edit(L, r"PointedDripstoneBlock\.class,FarmlandBlock\.class",
+     "PointedDripstoneBlock.class,net.minecraft.world.level.block.IcicleBlock.class,FarmlandBlock.class")
+edit(L, r'entry\.addProperty\("fall",owner\.getSimpleName\(\)\)',
+     'entry.addProperty("fall",owner.getSimpleName().equals("IcicleBlock")?"Block":owner.getSimpleName())')
