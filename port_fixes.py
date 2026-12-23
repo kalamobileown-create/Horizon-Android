@@ -11,7 +11,8 @@ FIXES = {
         re.escape("super(null,null,null,null,false,false,0L,0)"),
         "super(null,null,null,null,false,0)"),
     "PalettedContainerFactory": (
-        r"(new PalettedContainerFactory\([^;]*?),Strategy\.createForBiomes\((\w+)\),(\w+),null\)",
+        r"(new PalettedContainerFactory\([^;]*?),Strategy\.createForBiomes\((\w+)\),"
+        r"((?:[^(),;]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))+),null\)",
         r"\1,\3,Strategy.createForNoiseBiomes(\2),null,Strategy.createForBiomes(\2),null)"),
     # 26.4 removed the default block argument (the one after the noise settings).
     "NoiseGeneratorSettings": (
@@ -33,3 +34,49 @@ for path in pathlib.Path("mods/horizon/src/test/java").rglob("*.java"):
         path.write_text(text)
 for name, n in counts.items():
     print(f"{name}: {n}")
+
+
+def edit(name, pattern, replacement):
+    """One fix in one helper; says how many places matched."""
+    path = pathlib.Path("mods/horizon/src/test/java/dev/horizonlab/parity") / f"{name}.java"
+    text, n = re.subn(pattern, lambda m: replacement, path.read_text())
+    path.write_text(text)
+    print(f"{name}: {n} x {pattern[:50]}")
+
+
+# 26.4 block sounds are a registry entry (BlockSoundSet), found by key.
+SETS = "net.minecraft.world.level.block.sounds.BlockSoundSet"
+def sound_set(state):
+    return (f"{state}.getSounds().map(k->net.minecraft.data.registries.VanillaRegistries.createLookup()"
+            f".lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK_SOUND_SET).getOrThrow(k).value())"
+            f".orElse({SETS}.EMPTY)")
+
+edit("VanillaGameplayFactsExporter", r"var sound = state\.getSoundType\(\);", f"var sound = {sound_set('state')};")
+edit("VanillaGameplayFactsExporter", r"sound\.getVolume\(\)", "sound.volume()")
+edit("VanillaGameplayFactsExporter", r"sound\.getPitch\(\)", "sound.pitch()")
+for kind in ("Break", "Step", "Place", "Hit", "Fall"):
+    edit("VanillaGameplayFactsExporter", rf"sound\(sound\.get{kind}Sound\(\)\)",
+         f"sound(sound.{kind.lower()}Sound().map(h->h.value()).orElse(net.minecraft.sounds.SoundEvents.EMPTY))")
+
+edit("VanillaBlockBehaviourExporter", r"import net\.minecraft\.world\.level\.block\.SoundType;", f"import {SETS};")
+edit("VanillaBlockBehaviourExporter", r"v instanceof SoundType sound", "v instanceof BlockSoundSet sound")
+edit("VanillaBlockBehaviourExporter", r"sound\.getVolume\(\)", "sound.volume()")
+edit("VanillaBlockBehaviourExporter", r"sound\.getPitch\(\)", "sound.pitch()")
+for kind in ("break", "place"):
+    edit("VanillaBlockBehaviourExporter", rf"sound\.get{kind.title()}Sound\(\)\.location\(\)\.toString\(\)",
+         f'sound.{kind}Sound().map(h->h.value().location().toString()).orElse("minecraft:intentionally_empty")')
+edit("VanillaBlockBehaviourExporter", r"FlowingFluid\.FALLING",
+     "net.minecraft.world.level.block.state.properties.BlockStateProperties.FALLING")
+
+L = "VanillaBlockLandingOracle"
+edit(L, r"SoundEvents\.HONEY_BLOCK_FALL\)return", "SoundEvents.HONEY_BLOCK.fallSound().orElseThrow().value())return")
+edit(L, r"var type=\(SoundType\)sound\.get\(block\);",
+     f"var type={sound_set('block.defaultBlockState()')};")
+edit(L, r"type\.getVolume\(\)", "type.volume()")
+edit(L, r"type\.getPitch\(\)", "type.pitch()")
+edit(L, r"type\.getFallSound\(\)!=SoundEvents\.HONEY_BLOCK_FALL",
+     "type.fallSound().orElseThrow().value()!=SoundEvents.HONEY_BLOCK.fallSound().orElseThrow().value()")
+edit(L, r"false,null\);\}", "false,null,0L);}")
+edit(L, r"@Override public java\.lang\.String gatherChunkSourceStats\(\)\{[^}]*\}\n", "")
+edit(L, r"getUncachedNoiseBiome\(int p0", "getUncachedBiome(int p0")
+edit(L, r"var sound=BlockBehaviour\.class\.getDeclaredField\(\"soundType\"\);sound\.setAccessible\(true\);", "")
