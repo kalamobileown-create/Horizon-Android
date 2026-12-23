@@ -32,6 +32,14 @@ jobs:
         run: |
           python3 tools/version_port.py prepare 26.4
           python3 tools/version_port.py regen 26.4 --base HEAD || true
+      - name: Fix renamed login packets
+        working-directory: /home/runner/ports/26.4
+        run: |
+          f=crates/horizon-protocol/src/packets/login.rs
+          sed -i 's/Hello(Hello) = HELLO,/Hello(Hello) = KEY,/' "$f"
+          sed -i 's/= LOGIN_COMPRESSION,/= SETUP_COMPRESSION,/' "$f"
+          grep -q 'Hello(Hello) = KEY,' "$f"
+          grep -q '= SETUP_COMPRESSION,' "$f"
       - name: Check the Rust build
         working-directory: /home/runner/ports/26.4
         run: |
