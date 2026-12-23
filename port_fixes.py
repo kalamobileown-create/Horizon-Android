@@ -108,3 +108,8 @@ edit(L, r"PointedDripstoneBlock\.class,FarmlandBlock\.class",
      "PointedDripstoneBlock.class,net.minecraft.world.level.block.IcicleBlock.class,FarmlandBlock.class")
 edit(L, r'entry\.addProperty\("fall",owner\.getSimpleName\(\)\)',
      'entry.addProperty("fall",owner.getSimpleName().equals("IcicleBlock")?"Block":owner.getSimpleName())')
+
+# New in 26.4: IceBlock has its own face hiding rule. TEMPORARY: keep the ordinary
+# see-through block rule (hide faces between two of the same block).
+edit("VanillaFaceVisibilityOracle", r'case "HalfTransparentBlock", "PowderSnowBlock"',
+     'case "HalfTransparentBlock", "PowderSnowBlock", "IceBlock"')
