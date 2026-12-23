@@ -27,20 +27,15 @@ jobs:
             if unzip -l "$j" | grep -q 'net/minecraft/server/MinecraftServer.class'; then jar="$j"; break; fi
           done
           test -n "$jar"
-          unzip -Z1 "$jar" | grep '^net/minecraft/.*\.class$' > /home/runner/out/classes.txt
-          cp="$jar:$(find /home/runner/versions/26.4 -name '*.jar' | tr '\n' ':')"
-          for c in commands.Commands commands.CommandBuildContext commands.CommandSourceStack \
-              server.MinecraftServer server.level.ServerLevel world.level.Level world.level.LevelReader \
-              world.level.LevelAccessor world.level.BlockGetter world.level.chunk.ChunkSource \
-              world.level.chunk.PalettedContainerFactory world.level.levelgen.NoiseGeneratorSettings \
-              world.level.block.state.BlockState 'world.level.block.state.BlockBehaviour$BlockStateBase' \
-              world.level.material.FlowingFluid world.entity.LivingEntity world.entity.player.Player \
-              sounds.SoundEvents; do
-            javap -p -classpath "$cp" "net.minecraft.$c" >> /home/runner/out/members.txt 2>&1 || true
-          done
+          cp="$jar:$(find "$HORIZON_VERSIONS/26.4" -name '*.jar' | tr '\n' ':')"
+          unzip -Z1 "$jar" | grep -E '^net/minecraft/.*(Sound(Set|Type|Collection)|Suggest|ArgumentType|CommandBuildContext|chunk/Strategy|chunk/PalettedContainer|material/[A-Za-z]*Fluid|LevelHeightAccessor|BiomeManager|RegistryOps)[^/]*\.class$' \
+            | sed 's/\.class$//; s#/#.#g' > /home/runner/out/matched.txt
+          while read -r c; do
+            javap -p -classpath "$cp" "$c" >> /home/runner/out/members2.txt 2>&1 || true
+          done < /home/runner/out/matched.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: names
+          name: names2
           path: /home/runner/out
           retention-days: 7
           if-no-files-found: error
