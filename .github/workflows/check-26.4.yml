@@ -1,0 +1,46 @@
+name: Check 26.4 build
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HORIZON_VERSIONS: /home/runner/versions
+      HORIZON_PORTS: /home/runner/ports
+      HORIZON_SHARED_LOCAL: /home/runner/shared
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev
+          mkdir -p /home/runner/shared/tools /home/runner/out
+          git config --global user.name "port bot"
+          git config --global user.email "port@example.invalid"
+      - name: Make 26.4 code
+        run: |
+          python3 tools/version_port.py prepare 26.4
+          python3 tools/version_port.py regen 26.4 --base HEAD || true
+      - name: Check the Rust build
+        working-directory: /home/runner/ports/26.4
+        run: |
+          set -o pipefail
+          cargo check -p horizon-client --keep-going --message-format=short 2>&1 | tee /home/runner/out/check.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-log
+          path: /home/runner/out
+          retention-days: 7
+          if-no-files-found: error
