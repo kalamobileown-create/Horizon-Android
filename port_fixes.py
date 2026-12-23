@@ -47,16 +47,18 @@ def edit(name, pattern, replacement):
 # 26.4 block sounds are a registry entry (BlockSoundSet), found by key.
 SETS = "net.minecraft.world.level.block.sounds.BlockSoundSet"
 def sound_set(state):
-    return (f"{state}.getSounds().map(k->net.minecraft.data.registries.VanillaRegistries.createLookup()"
+    return (f"{state}.getSounds().map(k->net.minecraft.data.registries.VanillaRegistries.createWorldLookup()"
             f".lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK_SOUND_SET).getOrThrow(k).value())"
             f".orElse({SETS}.EMPTY)")
 
 edit("VanillaGameplayFactsExporter", r"var sound = state\.getSoundType\(\);", f"var sound = {sound_set('state')};")
 edit("VanillaGameplayFactsExporter", r"sound\.getVolume\(\)", "sound.volume()")
 edit("VanillaGameplayFactsExporter", r"sound\.getPitch\(\)", "sound.pitch()")
+NO_SOUND = ('net.minecraft.sounds.SoundEvent.createVariableRangeEvent('
+            'net.minecraft.resources.Identifier.parse("minecraft:intentionally_empty"))')
 for kind in ("Break", "Step", "Place", "Hit", "Fall"):
     edit("VanillaGameplayFactsExporter", rf"sound\(sound\.get{kind}Sound\(\)\)",
-         f"sound(sound.{kind.lower()}Sound().map(h->h.value()).orElse(net.minecraft.sounds.SoundEvents.EMPTY))")
+         f"sound(sound.{kind.lower()}Sound().map(h->h.value()).orElseGet(()->{NO_SOUND}))")
 
 edit("VanillaBlockBehaviourExporter", r"import net\.minecraft\.world\.level\.block\.SoundType;", f"import {SETS};")
 edit("VanillaBlockBehaviourExporter", r"v instanceof SoundType sound", "v instanceof BlockSoundSet sound")
@@ -80,3 +82,7 @@ edit(L, r"false,null\);\}", "false,null,0L);}")
 edit(L, r"@Override public java\.lang\.String gatherChunkSourceStats\(\)\{[^}]*\}\n", "")
 edit(L, r"getUncachedNoiseBiome\(int p0", "getUncachedBiome(int p0")
 edit(L, r"var sound=BlockBehaviour\.class\.getDeclaredField\(\"soundType\"\);sound\.setAccessible\(true\);", "")
+
+edit("VanillaBlockBehaviourExporter", r"boolean falling = [^;]*BlockStateProperties\.FALLING[^;]*;",
+     "boolean falling = fluid.getType() instanceof FlowingFluid flowing && flowing.isFalling(fluid);")
+edit("VanillaSimpleBlockOracle", r"new RegistryOps\.RegistryInfoLookup\(\)", "new net.minecraft.core.HolderGetter.Provider()")
