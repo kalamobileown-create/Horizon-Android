@@ -1,0 +1,46 @@
+name: List 26.4 names
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HORIZON_VERSIONS: /home/runner/versions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Get 26.4
+        run: python3 tools/version_port.py prepare 26.4
+      - name: List names
+        run: |
+          mkdir -p /home/runner/out
+          jar=""
+          for j in $(find "$HORIZON_VERSIONS/26.4" -name '*.jar'); do
+            if unzip -l "$j" | grep -q 'net/minecraft/server/MinecraftServer.class'; then jar="$j"; break; fi
+          done
+          test -n "$jar"
+          unzip -Z1 "$jar" | grep '^net/minecraft/.*\.class$' > /home/runner/out/classes.txt
+          cp="$jar:$(find /home/runner/versions/26.4 -name '*.jar' | tr '\n' ':')"
+          for c in commands.Commands commands.CommandBuildContext commands.CommandSourceStack \
+              server.MinecraftServer server.level.ServerLevel world.level.Level world.level.LevelReader \
+              world.level.LevelAccessor world.level.BlockGetter world.level.chunk.ChunkSource \
+              world.level.chunk.PalettedContainerFactory world.level.levelgen.NoiseGeneratorSettings \
+              world.level.block.state.BlockState 'world.level.block.state.BlockBehaviour$BlockStateBase' \
+              world.level.material.FlowingFluid world.entity.LivingEntity world.entity.player.Player \
+              sounds.SoundEvents; do
+            javap -p -classpath "$cp" "net.minecraft.$c" >> /home/runner/out/members.txt 2>&1 || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: names
+          path: /home/runner/out
+          retention-days: 7
+          if-no-files-found: error
