@@ -42,9 +42,17 @@ jobs:
           rm -f .local/datagen/out/reports
           cargo build --release -p horizon-prepare 2>&1 | tee /home/runner/out/build.log
           ./target/release/horizon-prepare --root "$PWD" 2>&1 | tee /home/runner/out/prepare.log
-      - name: Collect logs
+      - name: Collect logs and names
         if: always()
         run: |
+          cp="$(find "$HORIZON_VERSIONS/26.4" -name '*.jar' | tr '\n' ':')"
+          for c in commands.Commands commands.CommandBuildContext core.HolderGetter \
+              'core.HolderGetter$Provider' resources.RegistryOps core.registries.Registries \
+              data.registries.VanillaRegistries world.level.block.sounds.BlockSoundSet \
+              world.level.block.sounds.BlockSoundCollection world.level.LevelReader \
+              world.level.block.Block world.level.block.state.BlockBehaviour; do
+            javap -p -classpath "$cp" "net.minecraft.$c" >> /home/runner/out/names.txt 2>&1 || true
+          done
           cd /home/runner/ports/26.4/.local || exit 0
           find . -name '*.log' -size -2M -exec cp --backup=numbered {} /home/runner/out/ \;
       - uses: actions/upload-artifact@v4
