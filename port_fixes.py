@@ -86,3 +86,18 @@ edit(L, r"var sound=BlockBehaviour\.class\.getDeclaredField\(\"soundType\"\);sou
 edit("VanillaBlockBehaviourExporter", r"boolean falling = [^;]*BlockStateProperties\.FALLING[^;]*;",
      "boolean falling = fluid.getType() instanceof FlowingFluid flowing && flowing.isFalling(fluid);")
 edit("VanillaSimpleBlockOracle", r"new RegistryOps\.RegistryInfoLookup\(\)", "new net.minecraft.core.HolderGetter.Provider()")
+
+# The data step only runs this helper's "registries" mode. Leave its command testing
+# code (26.3 only) out of the temporary 26.4 copy.
+CMD = "VanillaCommandParseOracle"
+def cut(start, end, replacement):
+    path = pathlib.Path("mods/horizon/src/test/java/dev/horizonlab/parity") / f"{CMD}.java"
+    text = path.read_text()
+    a, b = text.index(start), text.index(end)
+    path.write_text(text[:a] + replacement + text[b:])
+    print(f"{CMD}: removed {b - a} characters")
+
+edit(CMD, r"import net\.minecraft\.commands\.SharedSuggestionProvider;\n", "")
+cut("    static final class Src extends", "    public static void main", "")
+cut("        FeatureFlagSet features = FeatureFlags.VANILLA_SET;\n        CommandBuildContext",
+    "    static net.minecraft.world.level.levelgen.structure.templatesystem.loader", "    }\n\n")
