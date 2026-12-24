@@ -113,3 +113,15 @@ edit(L, r'entry\.addProperty\("fall",owner\.getSimpleName\(\)\)',
 # see-through block rule (hide faces between two of the same block).
 edit("VanillaFaceVisibilityOracle", r'case "HalfTransparentBlock", "PowderSnowBlock"',
      'case "HalfTransparentBlock", "PowderSnowBlock", "IceBlock"')
+
+# Build the 26.4 registry lookup once. Building it for every block state made the
+# gameplay facts exporter so slow that it timed out.
+SLOW = "net.minecraft.data.registries.VanillaRegistries.createWorldLookup()"
+for name in ("VanillaGameplayFactsExporter", "VanillaBlockLandingOracle"):
+    path = pathlib.Path("mods/horizon/src/test/java/dev/horizonlab/parity") / f"{name}.java"
+    text = path.read_text().replace(SLOW, "Lookup264.ALL")
+    text, n = re.subn(r"\bclass " + name + r"\b[^{]*\{", lambda m: m.group(0)
+        + "\n    static final class Lookup264 { static final net.minecraft.core.HolderLookup.Provider ALL = "
+        + SLOW + "; }\n", text, count=1)
+    path.write_text(text)
+    print(f"{name}: cached lookup {n}")
