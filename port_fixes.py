@@ -153,3 +153,23 @@ text, n = re.subn(r"\.fold\(0, \|mask, kind\| mask \| 1 << kind\)(\s*\};\s*let f
                   data.read_text())
 data.write_text(text)
 print(f"data.rs: {n} fluid tag fix")
+
+# 26.4 world settings no longer have "default_block", which stopped world generation.
+# Fall back by dimension, told apart by its fluid: lava = Nether, air = End.
+gen = pathlib.Path("crates/horizon-world/src/worldgen/generator.rs")
+fallback = '''default_block: match settings_json.get("default_block") {
+                Some(raw) => state(registry, raw)?,
+                None => {
+                    let fluid = &settings_json["default_fluid"];
+                    let name = match fluid.get("Name").unwrap_or(fluid).as_str() {
+                        Some("minecraft:lava") => "minecraft:netherrack",
+                        Some("minecraft:air") => "minecraft:end_stone",
+                        _ => "minecraft:stone",
+                    };
+                    state(registry, &Value::String(name.to_owned()))?
+                }
+            },'''
+old_line = 'default_block: state(registry, &settings_json["default_block"])?,'
+text = gen.read_text()
+print(f"generator.rs: {text.count(old_line)} default block fix")
+gen.write_text(text.replace(old_line, fallback))
