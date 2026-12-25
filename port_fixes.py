@@ -125,3 +125,31 @@ for name in ("VanillaGameplayFactsExporter", "VanillaBlockLandingOracle"):
         + SLOW + "; }\n", text, count=1)
     path.write_text(text)
     print(f"{name}: cached lookup {n}")
+
+# The launcher screens have "26.3" typed into their text. Show 26.4 instead.
+for file in ("crates/horizon-client/src/android/launcher.rs",
+             "crates/horizon-client/src/android/launcher_pages.rs",
+             "packaging/android/compose/HorizonComposeLauncher.kt"):
+    path = pathlib.Path(file)
+    text = path.read_text()
+    text, n = re.subn(r"(Minecraft |MINECRAFT |Java Edition |horizon-client/)26\.3", r"\g<1>26.4", text)
+    path.write_text(text)
+    print(f"{path.name}: {n} version labels")
+
+# 26.4 has one water and one lava fluid; Horizon still keeps separate "flowing" kinds.
+# Export them the old way: 0 empty, 1 flowing water, 2 water, 3 flowing lava, 4 lava.
+B = "VanillaBlockBehaviourExporter"
+edit(B, r"int fluidId = BuiltInRegistries\.FLUID\.getId\(fluid\.getType\(\)\);",
+     "int fluidId = BuiltInRegistries.FLUID.getId(fluid.getType()) * 2; "
+     "if (fluidId > 0 && !fluid.isSource()) fluidId--;")
+edit(B, r"for \(Fluid fluid : BuiltInRegistries\.FLUID\) \{\s*fluids\.add\(BuiltInRegistries\.FLUID\.getKey\(fluid\)\.toString\(\)\);\s*\}",
+     'for (String name : new String[] {"empty", "flowing_water", "water", "flowing_lava", "lava"}) {'
+     ' fluids.add("minecraft:" + name); }')
+
+# A fluid tag that names water or lava now has to cover the flowing kind too.
+data = pathlib.Path("crates/horizon-world/src/level/data.rs")
+text, n = re.subn(r"\.fold\(0, \|mask, kind\| mask \| 1 << kind\)(\s*\};\s*let fluid_tags)",
+                  r".fold(0, |mask, kind| mask | 1 << kind | match *kind { 2 => 1 << 1, 4 => 1 << 3, _ => 0 })\1",
+                  data.read_text())
+data.write_text(text)
+print(f"data.rs: {n} fluid tag fix")
