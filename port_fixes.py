@@ -173,3 +173,32 @@ old_line = 'default_block: state(registry, &settings_json["default_block"])?,'
 text = gen.read_text()
 print(f"generator.rs: {text.count(old_line)} default block fix")
 gen.write_text(text.replace(old_line, fallback))
+
+# 26.4 renamed "interpolated" to "upscale" and gives each axis its own cell size and
+# mode. Vanilla terrain only needs the linear mode with equal x and z cells, which is
+# what Horizon's existing interpolated step does. Other modes still give an error.
+dens = pathlib.Path("crates/horizon-world/src/worldgen/density.rs")
+arm = '''"minecraft:upscale" => {
+                    let cell = |name: &'static str| -> Result<i32, DecodeError> {
+                        let axis: Object = serde_json::from_str(required(&object, name)?.get())
+                            .map_err(|_| DecodeError::Field(name))?;
+                        if string(required(&axis, "mode")?)? != "interpolate_linear" {
+                            return Err(DecodeError::Field("upscale mode"));
+                        }
+                        int_range(required(&axis, "cell_size")?, "cell_size", 1, 64)
+                    };
+                    let (x, y, z) = (cell("x")?, cell("y")?, cell("z")?);
+                    if x != z {
+                        return Err(DecodeError::Field("upscale cell_size"));
+                    }
+                    GraphNode::Interpolated {
+                        input: self.input(&object, "input", depth)?,
+                        xz: x,
+                        y,
+                    }
+                }
+                '''
+marker = '"minecraft:interpolated" => GraphNode::Interpolated {'
+text = dens.read_text()
+print(f"density.rs: {text.count(marker)} upscale fix")
+dens.write_text(text.replace(marker, arm + marker))
