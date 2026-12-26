@@ -202,3 +202,18 @@ marker = '"minecraft:interpolated" => GraphNode::Interpolated {'
 text = dens.read_text()
 print(f"density.rs: {text.count(marker)} upscale fix")
 dens.write_text(text.replace(marker, arm + marker))
+
+# Icicles change shape like pointed dripstone, but had no collision rule, which crashed
+# the game in ice caves. Upstream also leaves out their random sideways offset.
+dyn = pathlib.Path("crates/horizon-world/src/dynamic_support.rs")
+text = dyn.read_text()
+for old_text, new_text in (
+    ('| "minecraft:sulfur_spike" => {', '| "minecraft:sulfur_spike" | "minecraft:icicle" => {'),
+    ("Kind::Speleothem(shape)\n",
+     'Kind::Speleothem(if state.name == "minecraft:icicle" { shape + 6 } else { shape })\n'),
+    ("Kind::Speleothem(_) => 0.125f32,", "Kind::Speleothem(index) if index < 6 => 0.125f32,"),
+    ("})[index]\n", "})[index % 6]\n"),
+):
+    print(f"dynamic_support.rs: {text.count(old_text)} icicle fix")
+    text = text.replace(old_text, new_text)
+dyn.write_text(text)
